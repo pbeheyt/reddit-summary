@@ -1,0 +1,306 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatSummaryMeta } from '@/entrypoints/reddit.content/summary-panel';
+import { buildCacheKey } from '@/entrypoints/reddit.content/summary-runner';
+import { mountSummaryWidget } from '@/entrypoints/reddit.content/ui';
+import { SETTINGS_STORAGE_KEY } from '@/lib/constants';
+import * as redditExtractor from '@/lib/reddit-extractor';
+import type { RedditPostData, StreamEventMessage } from '@/types/summary';
+
+vi.mock('@/lib/preferences', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/preferences')>();
+  return {
+    ...actual,
+    getPreferences: async () => ({
+      includeComments: true,
+      includeLinks: true,
+      includeImages: true,
+      customPrompt: 'Clear, concise, factual English.',
+      uiLanguage: 'auto' as const,
+    }),
+    savePreferences: async () => ({
+      includeComments: true,
+      includeLinks: true,
+      includeImages: true,
+      customPrompt: 'Clear, concise, factual English.',
+      uiLanguage: 'auto' as const,
+    }),
+  };
+});
+
+const samplePostData: RedditPostData = {
+  id: 'race1',
+  canonicalUrl: 'https://www.reddit.com/r/tech/comments/race1',
+  subreddit: 'r/tech',
+  title: 'Race Test',
+  author: 'alice',
+  score: 12,
+  flair: null,
+  selftext: 'Body text',
+  externalUrl: null,
+  extractableLinks: [],
+  extractableImages: [],
+  crosspostFrom: null,
+  totalComments: 0,
+  comments: [],
+  extractedCommentCount: 0,
+  source: 'json',
+};
+
+function makePost(postId: string): HTMLElement {
+  const post = document.createElement('shreddit-post');
+  post.setAttribute('id', `t3_${postId}`);
+  post.setAttribute('permalink', `/r/tech/comments/${postId}/title/`);
+  const sr = post.attachShadow({ mode: 'open' });
+  sr.innerHTML =
+    '<div class="bar"><shreddit-post-share-button></shreddit-post-share-button></div>';
+  return post;
+}
+
+describe('ui widget races, cache key & telemetry meta', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+    window.sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (globalThis as { browser?: unknown }).browser;
+    document.body.innerHTML = '';
+  });
+
+  it('does not open background port if cleanup happens during extractRedditPost', async () => {
+    let resolveExtract!: (value: RedditPostData) => void;
+    const extractSpy = vi.spyOn(redditExtractor, 'extractRedditPost').mockImplementation(
+      () =>
+        new Promise<RedditPostData>((resolve) => {
+          resolveExtract = resolve;
+        })
+    );
+
+    const connectMock = vi.fn();
+    (globalThis as { browser?: unknown }).browser = {
+      runtime: { connect: connectMock },
+    };
+
+    const container = document.createElement('div');
+    const post = makePost('race1');
+    document.body.append(post, container);
+
+    const widget = mountSummaryWidget(
+      container,
+      { postId: 'race1', canonicalUrl: samplePostData.canonicalUrl },
+      post
+    );
+
+    const triggerBtn = post.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-zen-reddit-summary-btn="true"]'
+    );
+    expect(triggerBtn).not.toBeNull();
+    triggerBtn?.click();
+
+    expect(extractSpy).toHaveBeenCalledTimes(1);
+    widget.cleanup();
+    resolveExtract(samplePostData);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(connectMock).not.toHaveBeenCalled();
+  });
+
+  it('marks Regenerate dirty when popup preferences change via storage.onChanged and displays meta', async () => {
+    vi.spyOn(redditExtractor, 'extractRedditPost').mockResolvedValue(samplePostData);
+
+    const streamListeners: Array<(msg: StreamEventMessage) => void> = [];
+    const storageListeners: Array<
+      (changes: Record<string, { newValue?: unknown }>, areaName: string) => void
+    > = [];
+    const postMessage = vi.fn();
+    const disconnect = vi.fn();
+    (globalThis as { browser?: unknown }).browser = {
+      storage: {
+        onChanged: {
+          addListener: (fn: (changes: Record<string, { newValue?: unknown }>, areaName: string) => void) =>
+            storageListeners.push(fn),
+          removeListener: vi.fn(),
+        },
+      },
+      runtime: {
+        connect: vi.fn(() => ({
+          onMessage: { addListener: (fn: (msg: StreamEventMessage) => void) => streamListeners.push(fn) },
+          onDisconnect: { addListener: vi.fn() },
+          postMessage,
+          disconnect,
+        })),
+      },
+    };
+
+    const container = document.createElement('div');
+    const post = makePost('race1');
+    document.body.append(post, container);
+
+    const widget = mountSummaryWidget(
+      container,
+      { postId: 'race1', canonicalUrl: samplePostData.canonicalUrl },
+      post
+    );
+
+    const triggerBtn = post.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-zen-reddit-summary-btn="true"]'
+    );
+    triggerBtn?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        includeComments: true,
+        customPrompt: 'Clear, concise, factual English.',
+        locale: 'en',
+      })
+    );
+
+    streamListeners[0]?.({
+      type: 'DONE',
+      markdown: '### Post\nOK',
+      commentCount: 0,
+      model: 'google/gemini-flash-lite-latest',
+      durationMs: 2400,
+      usage: { promptTokens: 1120, completionTokens: 280, totalTokens: 1400 },
+    });
+
+    const reloadBtn = container.querySelector<HTMLButtonElement>('.rs-reload-btn');
+    const metaTag = container.querySelector<HTMLDivElement>('.rs-meta-tag');
+    const copyBtn = post.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-zen-reddit-summary-btn="true"]:nth-of-type(2)'
+    );
+    expect(triggerBtn?.style.minWidth).toBe('');
+    expect(copyBtn?.style.minWidth).toBe('');
+    expect(reloadBtn?.dataset.dirty).toBe('false');
+    expect(metaTag?.textContent).toBe('gemini-flash-lite · 1.4k · 2.4s');
+    expect(metaTag?.title).toBe('1,120 in / 280 out tokens');
+
+    storageListeners[0]?.(
+      {
+        [SETTINGS_STORAGE_KEY]: {
+          newValue: {
+            includeComments: true,
+            includeLinks: true,
+            includeImages: true,
+            customPrompt: 'Summarize in French',
+            uiLanguage: 'fr',
+          },
+        },
+      },
+      'local'
+    );
+
+    expect(reloadBtn?.dataset.dirty).toBe('true');
+    expect(triggerBtn?.textContent).toBe('Masquer');
+    expect(reloadBtn?.textContent).toBe('Relancer');
+
+    widget.cleanup();
+  });
+
+  it('formats summary telemetry and includes customPrompt in cache keys', () => {
+    expect(
+      formatSummaryMeta({
+        model: 'qwen/qwen3.8-flash-latest',
+        durationMs: 840,
+        usage: { totalTokens: 450 },
+      })
+    ).toEqual({
+      text: 'qwen3.8-flash · 0.5k · 0.8s',
+      tooltip: '',
+    });
+
+    expect(
+      formatSummaryMeta({
+        model: 'qwen3.8-flash',
+        durationMs: 2000,
+        usage: { totalTokens: 2000 },
+      })
+    ).toEqual({
+      text: 'qwen3.8-flash · 2k · 2s',
+      tooltip: '',
+    });
+
+    expect(
+      formatSummaryMeta({
+        model: 'gemini-flash-lite',
+        durationMs: 23_100,
+        usage: { totalTokens: 40 },
+      })
+    ).toEqual({
+      text: 'gemini-flash-lite · 0.1k · 23.1s',
+      tooltip: '',
+    });
+
+    const k1 = buildCacheKey('abc', {
+      includeComments: true,
+      includeLinks: true,
+      includeImages: true,
+      customPrompt: 'English',
+      uiLanguage: 'auto',
+    });
+    const k2 = buildCacheKey('abc', {
+      includeComments: true,
+      includeLinks: true,
+      includeImages: true,
+      customPrompt: 'French',
+      uiLanguage: 'auto',
+    });
+    expect(k1).not.toBe(k2);
+  });
+
+  it('freeze preserves rendered summary while disabling interaction and cleanup removes DOM', async () => {
+    vi.spyOn(redditExtractor, 'extractRedditPost').mockResolvedValue(samplePostData);
+
+    const listeners: Array<(msg: StreamEventMessage) => void> = [];
+    const disconnect = vi.fn();
+    (globalThis as { browser?: unknown }).browser = {
+      runtime: {
+        connect: vi.fn(() => ({
+          onMessage: { addListener: (fn: (msg: StreamEventMessage) => void) => listeners.push(fn) },
+          onDisconnect: { addListener: vi.fn() },
+          postMessage: vi.fn(),
+          disconnect,
+        })),
+      },
+    };
+
+    const container = document.createElement('div');
+    const post = makePost('freeze1');
+    document.body.append(post, container);
+
+    const widget = mountSummaryWidget(
+      container,
+      { postId: 'freeze1', canonicalUrl: 'https://www.reddit.com/r/tech/comments/freeze1' },
+      post
+    );
+
+    const triggerBtn = post.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-zen-reddit-summary-btn="true"]'
+    );
+    triggerBtn?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    listeners[0]?.({ type: 'CHUNK', delta: 'Visible text' });
+    listeners[0]?.({ type: 'DONE', markdown: 'Visible text', commentCount: 0 });
+    expect(container.textContent).toContain('Visible text');
+
+    widget.freeze();
+    expect(container.textContent).toContain('Visible text');
+    expect(container.querySelector<HTMLElement>('.rs-root')?.style.pointerEvents).toBe('none');
+    const frozenButtons = post.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+      '[data-zen-reddit-summary-frozen="true"]'
+    );
+    expect(frozenButtons?.length).toBe(2);
+
+    widget.cleanup();
+    expect(container.querySelector('.rs-root')).toBeNull();
+    expect(post.shadowRoot?.querySelectorAll('[data-zen-reddit-summary-btn="true"]').length).toBe(
+      0
+    );
+  });
+});

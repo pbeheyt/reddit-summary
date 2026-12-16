@@ -46,6 +46,7 @@ describe('buildSummaryMessages', () => {
     expect(system?.content).toContain('reserve LaTeX ($...$ or $$...$$)');
     expect(system?.content).toContain('clarifications from [OP]');
     expect(system?.content).toContain('Write in English, max 4 bullets.');
+    expect(system?.content).not.toContain('**Key point**');
     expect(user?.content).toContain('Great writeup, watch out for MTU.');
   });
 
@@ -70,6 +71,8 @@ describe('buildSummaryMessages', () => {
     expect(frSystem?.content).toContain('### Commentaires');
     expect(frSystem?.content).not.toContain('### Comments');
     expect(frSystem?.content).not.toContain('### Link');
+    expect(frSystem?.content).toContain('strictly in French');
+    expect(frSystem?.content).toContain('Never mix languages');
 
     const [esSystem] = buildSummaryMessages(
       basePost,
@@ -104,6 +107,10 @@ describe('buildSummaryMessages', () => {
     );
     expect(itSystem?.content).not.toContain('### Post');
     expect(itSystem?.content).not.toContain('### Comments');
+    expect(itSystem?.content).toContain(
+      'strictly in the single target language requested above'
+    );
+    expect(itSystem?.content).not.toContain('strictly in English');
   });
 
   it('merges Post and Link when post has no selftext but has an extracted link', () => {

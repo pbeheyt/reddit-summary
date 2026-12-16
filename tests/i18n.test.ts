@@ -25,7 +25,7 @@ describe('i18n', () => {
     expect(fr.summarize).toBe('Résumer');
     expect(fr.hide).toBe('Masquer');
     expect(fr.copy).toBe('Copier');
-    expect(fr.regenerate).toBe('Relancer');
+    expect(fr.retry).toBe('Réessayer');
 
     expect(getDefaultCustomPrompt('en')).toBe('Clear, concise, factual English.');
     expect(getDefaultCustomPrompt('fr')).toBe(

@@ -92,8 +92,6 @@ export interface SummarizeStartMessage {
   includeImages: boolean;
   customPrompt?: string;
   locale?: UiLocale;
-  forceRefresh?: boolean;
-  preExtractedLinks?: ExtractedLinkContent[];
 }
 
 export type StreamErrorCode =
@@ -114,7 +112,6 @@ export interface ProgressStep {
 
 export type StreamEventMessage =
   | { type: 'STEP'; step: ProgressStep }
-  | { type: 'LINKS'; links: ExtractedLinkContent[] }
   | { type: 'RESET' }
   | { type: 'CHUNK'; delta: string }
   | {

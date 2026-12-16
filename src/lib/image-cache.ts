@@ -5,7 +5,6 @@ const IMAGE_CACHE_TTL_MS = 5 * 60_000;
 export interface ImageCache {
   get: (postId: string, now?: number) => string[] | null;
   set: (postId: string, images: string[], now?: number) => void;
-  delete: (postId: string) => void;
 }
 
 function estimateBytes(images: readonly string[]): number {
@@ -72,9 +71,6 @@ export function createImageCache(
         }
         removeEntry(oldestKey);
       }
-    },
-    delete: (postId) => {
-      removeEntry(postId);
     },
   };
 }

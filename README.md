@@ -12,7 +12,7 @@ Browser extension (Chrome & Firefox) that injects native **Summarize** and **Cop
 - **Unified Language Selector (`Auto / EN / FR / ES / DE`)**: Popup selector keeps Reddit buttons, progress steps, popup, options, default instructions, and Markdown section headings consistent across all surfaces.
 - **Endpoint Verification on Save**: Options page saves non-blockingly and probes `GET /models` per slot to verify API key validity and model availability.
 - **Keyless External Link Extraction**: Uses `https://r.jina.ai/` directly from the background service worker without requiring an extra API key.
-- **Compact Telemetry**: Displays `model · tokens(k) · duration(s)` (with detailed input/output breakdown on hover) alongside a discrete **Regenerate** button.
+- **Compact Telemetry**: Displays `model · tokens(k) · duration(s)` (with detailed input/output breakdown on hover).
 - **Markdown Copy**: One-click export of the post and comment tree as clean Markdown.
 
 ## Development

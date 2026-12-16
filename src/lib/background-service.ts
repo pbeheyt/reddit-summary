@@ -114,9 +114,6 @@ async function resolveExtractedLinks(
   if (!request.includeLinks) {
     return [];
   }
-  if (request.preExtractedLinks !== undefined) {
-    return request.preExtractedLinks;
-  }
   const fetchableLinks = selectFetchableLinkUrls(request.post.extractableLinks);
   if (fetchableLinks.length === 0) {
     return [];
@@ -141,9 +138,6 @@ async function resolveExtractedLinks(
     }
   );
 
-  if (!signal.aborted) {
-    postSafe(port, { type: 'LINKS', links: extractedLinks });
-  }
   return extractedLinks;
 }
 
@@ -159,12 +153,7 @@ async function resolveEncodedImages(
     return [];
   }
 
-  if (request.forceRefresh) {
-    imageCache?.delete(request.post.id);
-  }
-  const cachedImages = request.forceRefresh
-    ? null
-    : (imageCache?.get(request.post.id) ?? null);
+  const cachedImages = imageCache?.get(request.post.id) ?? null;
   if (cachedImages !== null) {
     return cachedImages;
   }

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatSummaryMeta } from '@/entrypoints/reddit.content/summary-panel';
-import { buildCacheKey } from '@/entrypoints/reddit.content/summary-runner';
 import { mountSummaryWidget } from '@/entrypoints/reddit.content/ui';
 import { SETTINGS_STORAGE_KEY } from '@/lib/constants';
 import * as redditExtractor from '@/lib/reddit-extractor';
@@ -107,7 +106,7 @@ describe('ui widget races, cache key & telemetry meta', () => {
     expect(connectMock).not.toHaveBeenCalled();
   });
 
-  it('marks Regenerate dirty when popup preferences change via storage.onChanged and displays meta', async () => {
+  it('updates meta locale via storage.onChanged without a Regenerate button', async () => {
     vi.spyOn(redditExtractor, 'extractRedditPost').mockResolvedValue(samplePostData);
 
     const streamListeners: Array<(msg: StreamEventMessage) => void> = [];
@@ -175,7 +174,7 @@ describe('ui widget races, cache key & telemetry meta', () => {
     );
     expect(triggerBtn?.style.minWidth).toBe('');
     expect(copyBtn?.style.minWidth).toBe('');
-    expect(reloadBtn?.dataset.dirty).toBe('false');
+    expect(reloadBtn).toBeNull();
     expect(metaTag?.textContent).toBe('gemini-flash-lite · 1.4k · 2.4s');
     expect(metaTag?.title).toBe('1,120 in / 280 out tokens');
 
@@ -194,14 +193,13 @@ describe('ui widget races, cache key & telemetry meta', () => {
       'local'
     );
 
-    expect(reloadBtn?.dataset.dirty).toBe('true');
     expect(triggerBtn?.textContent).toBe('Masquer');
-    expect(reloadBtn?.textContent).toBe('Relancer');
+    expect(metaTag?.title).toBe('1,120 entrée / 280 sortie tokens');
 
     widget.cleanup();
   });
 
-  it('formats summary telemetry and includes customPrompt in cache keys', () => {
+  it('formats summary telemetry', () => {
     expect(
       formatSummaryMeta({
         model: 'qwen/qwen3.8-flash-latest',
@@ -234,22 +232,57 @@ describe('ui widget races, cache key & telemetry meta', () => {
       text: 'gemini-flash-lite · 0.1k · 23.1s',
       tooltip: '',
     });
+  });
 
-    const k1 = buildCacheKey('abc', {
-      includeComments: true,
-      includeLinks: true,
-      includeImages: true,
-      customPrompt: 'English',
-      uiLanguage: 'auto',
-    });
-    const k2 = buildCacheKey('abc', {
-      includeComments: true,
-      includeLinks: true,
-      includeImages: true,
-      customPrompt: 'French',
-      uiLanguage: 'auto',
-    });
-    expect(k1).not.toBe(k2);
+  it('retries summary when clicking Retry in the error box', async () => {
+    vi.spyOn(redditExtractor, 'extractRedditPost').mockResolvedValue(samplePostData);
+
+    const listeners: Array<(msg: StreamEventMessage) => void> = [];
+    const connectMock = vi.fn(() => ({
+      onMessage: { addListener: (fn: (msg: StreamEventMessage) => void) => listeners.push(fn) },
+      onDisconnect: { addListener: vi.fn() },
+      postMessage: vi.fn(),
+      disconnect: vi.fn(),
+    }));
+    (globalThis as { browser?: unknown }).browser = {
+      runtime: { connect: connectMock },
+    };
+
+    const container = document.createElement('div');
+    const post = makePost('err1');
+    document.body.append(post, container);
+
+    const widget = mountSummaryWidget(
+      container,
+      { postId: 'err1', canonicalUrl: 'https://www.reddit.com/r/tech/comments/err1' },
+      post
+    );
+
+    const triggerBtn = post.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-zen-reddit-summary-btn="true"]'
+    );
+    triggerBtn?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(connectMock).toHaveBeenCalledTimes(1);
+    listeners[0]?.({ type: 'ERROR', code: 'NETWORK_ERROR', message: 'Network failed' });
+
+    const errorBox = container.querySelector('.rs-error');
+    const retryBtn = errorBox?.querySelector<HTMLButtonElement>('.rs-foot-btn');
+    expect(errorBox?.textContent).toContain('Network failed');
+    expect(retryBtn?.textContent).toBe('Retry');
+
+    retryBtn?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(connectMock).toHaveBeenCalledTimes(2);
+    listeners[1]?.({ type: 'DONE', markdown: 'Recovered summary', commentCount: 0 });
+    expect(container.querySelector('.rs-error')).toBeNull();
+    expect(container.textContent).toContain('Recovered summary');
+
+    widget.cleanup();
   });
 
   it('freeze preserves rendered summary while disabling interaction and cleanup removes DOM', async () => {

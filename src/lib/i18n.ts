@@ -28,11 +28,8 @@ export interface UiMessages {
   readonly show: string;
   readonly hide: string;
   readonly copy: string;
-  readonly regenerate: string;
   readonly retry: string;
   readonly copyTooltip: string;
-  readonly regenerateTooltip: string;
-  readonly regenerateDirtyTooltip: string;
   readonly extractFailed: string;
   readonly copyFailed: string;
   readonly postExtractFailed: string;
@@ -116,11 +113,8 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     show: 'Show',
     hide: 'Hide',
     copy: 'Copy',
-    regenerate: 'Regenerate',
     retry: 'Retry',
     copyTooltip: 'Copy post and comments as Markdown',
-    regenerateTooltip: 'Regenerate summary',
-    regenerateDirtyTooltip: 'Options changed — click to regenerate',
     extractFailed: 'Failed to extract Reddit post',
     copyFailed: 'Failed to copy to clipboard',
     postExtractFailed: 'Could not extract this Reddit post.',
@@ -196,11 +190,8 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     show: 'Afficher',
     hide: 'Masquer',
     copy: 'Copier',
-    regenerate: 'Relancer',
     retry: 'Réessayer',
     copyTooltip: 'Copier le post et les commentaires en Markdown',
-    regenerateTooltip: 'Relancer la synthèse',
-    regenerateDirtyTooltip: 'Options modifiées — cliquer pour relancer',
     extractFailed: 'Échec de l’extraction du post Reddit',
     copyFailed: 'Échec de la copie dans le presse-papiers',
     postExtractFailed: 'Impossible d’extraire ce post Reddit.',
@@ -277,11 +268,8 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     show: 'Mostrar',
     hide: 'Ocultar',
     copy: 'Copiar',
-    regenerate: 'Regenerar',
     retry: 'Reintentar',
     copyTooltip: 'Copiar publicación y comentarios en Markdown',
-    regenerateTooltip: 'Regenerar resumen',
-    regenerateDirtyTooltip: 'Opciones cambiadas — haz clic para regenerar',
     extractFailed: 'Error al extraer la publicación de Reddit',
     copyFailed: 'Error al copiar al portapapeles',
     postExtractFailed: 'No se pudo extraer esta publicación de Reddit.',
@@ -358,11 +346,8 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     show: 'Anzeigen',
     hide: 'Ausblenden',
     copy: 'Kopieren',
-    regenerate: 'Neu generieren',
     retry: 'Erneut versuchen',
     copyTooltip: 'Beitrag und Kommentare als Markdown kopieren',
-    regenerateTooltip: 'Zusammenfassung neu generieren',
-    regenerateDirtyTooltip: 'Optionen geändert — zum Neu-Generieren klicken',
     extractFailed: 'Reddit-Beitrag konnte nicht extrahiert werden',
     copyFailed: 'Kopieren in die Zwischenablage fehlgeschlagen',
     postExtractFailed: 'Dieser Reddit-Beitrag konnte nicht extrahiert werden.',

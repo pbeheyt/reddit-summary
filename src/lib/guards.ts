@@ -1,5 +1,3 @@
-import type { ExtractedLinkContent } from '@/types/summary';
-
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
@@ -22,15 +20,4 @@ export function readNonEmptyString(value: unknown, fallback: string): string {
 
 export function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
-}
-
-export function isExtractedLinkContent(value: unknown): value is ExtractedLinkContent {
-  const rec = asPlainRecord(value);
-  return (
-    rec !== null &&
-    typeof rec.url === 'string' &&
-    typeof rec.title === 'string' &&
-    typeof rec.content === 'string' &&
-    typeof rec.origin === 'string'
-  );
 }

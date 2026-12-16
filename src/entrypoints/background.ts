@@ -3,7 +3,6 @@ import { handleSummarizeStart } from '@/lib/background-service';
 import { STREAM_PORT_NAME } from '@/lib/constants';
 import {
   asPlainRecord,
-  isExtractedLinkContent,
   isStringArray,
 } from '@/lib/guards';
 import { createImageCache } from '@/lib/image-cache';
@@ -61,16 +60,6 @@ function isSummarizeStartMessage(raw: unknown): raw is SummarizeStartMessage {
   if (
     record.locale !== undefined &&
     (typeof record.locale !== 'string' || !SUPPORTED_START_LOCALES.has(record.locale))
-  ) {
-    return false;
-  }
-  if (record.forceRefresh !== undefined && typeof record.forceRefresh !== 'boolean') {
-    return false;
-  }
-  if (
-    record.preExtractedLinks !== undefined &&
-    (!Array.isArray(record.preExtractedLinks) ||
-      !record.preExtractedLinks.every(isExtractedLinkContent))
   ) {
     return false;
   }

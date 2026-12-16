@@ -164,7 +164,6 @@ export function mountSummaryWidget(
   let fallbackBar: HTMLDivElement | null = null;
 
   const prefsController = createPreferencesController(() => {
-    runner.applyCachedIfAvailable();
     updateControls();
   });
   const getActiveLocale = () => resolveUiLocale(prefsController.get().uiLanguage);
@@ -179,21 +178,7 @@ export function mountSummaryWidget(
   triggerBtn.setAttribute('aria-expanded', 'false');
   stopPointerPropagation(triggerBtn);
 
-  const panelView = createSummaryPanel(
-    doc,
-    () => {
-      const snap = runner.getSnapshot();
-      const prefs = prefsController.get();
-      const prefsChanged =
-        snap.renderedPrefs === null ||
-        snap.renderedPrefs.includeComments !== prefs.includeComments ||
-        snap.renderedPrefs.customPrompt.trim() !== prefs.customPrompt.trim() ||
-        (snap.postHasLinks && snap.renderedPrefs.includeLinks !== prefs.includeLinks) ||
-        (snap.postHasImages && snap.renderedPrefs.includeImages !== prefs.includeImages);
-      void runner.startSummary(!prefsChanged);
-    },
-    getActiveLocale()
-  );
+  const panelView = createSummaryPanel(doc);
   container.appendChild(panelView.root);
 
   const renderScheduler = createFrameScheduler(() => {
@@ -233,10 +218,7 @@ export function mountSummaryWidget(
     panelView.updateControls({
       state: snap.state,
       collapsed: snap.collapsed,
-      prefs: prefsController.get(),
-      renderedPrefs: snap.renderedPrefs,
-      postHasLinks: snap.postHasLinks,
-      postHasImages: snap.postHasImages,
+      locale: getActiveLocale(),
       currentModel: snap.currentModel,
       currentDurationMs: snap.currentDurationMs,
       currentUsage: snap.currentUsage,
@@ -252,7 +234,7 @@ export function mountSummaryWidget(
       currentError: snap.currentError,
       locale: getActiveLocale(),
       onRetry: () => {
-        void runner.startSummary(true);
+        void runner.startSummary();
       },
     });
   }
@@ -316,7 +298,7 @@ export function mountSummaryWidget(
     }
     const shouldAutoStart = await consumeAutostartIntent(postInfo.postId);
     if (!disposed && shouldAutoStart && runner.getSnapshot().state === 'idle') {
-      void runner.startSummary(false);
+      void runner.startSummary();
     }
   })();
 

@@ -76,16 +76,6 @@ export function createCheckIcon(size = 15, doc: Document = document): SVGSVGElem
   return svg;
 }
 
-export function createRefreshIcon(size = 13, doc: Document = document): SVGSVGElement {
-  const svg = createBaseSvg(size, { strokeWidth: '1.6', linecap: 'round' }, doc);
-  const arc = doc.createElementNS(SVG_NS, 'path');
-  arc.setAttribute('d', 'M13.5 8a5.5 5.5 0 1 1-1.4-3.7L13.5 5.5');
-  const arrow = doc.createElementNS(SVG_NS, 'path');
-  arrow.setAttribute('d', 'M13.5 2.5v3h-3');
-  svg.append(arc, arrow);
-  return svg;
-}
-
 export function animateCheckIcon(svg: SVGSVGElement): void {
   if (prefersReducedMotion()) {
     return;

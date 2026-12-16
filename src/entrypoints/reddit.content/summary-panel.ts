@@ -1,12 +1,10 @@
 import {
   cleanModelDisplayName,
   getMessages,
-  resolveUiLocale,
   type UiLocale,
 } from '@/lib/i18n';
 import { renderMarkdownToFragment } from '@/lib/markdown-renderer';
-import type { LlmUsage, ProgressStep, UserPreferences } from '@/types/summary';
-import { createRefreshIcon } from './inline-button';
+import type { LlmUsage, ProgressStep } from '@/types/summary';
 
 export type WidgetState = 'idle' | 'loading' | 'done' | 'error';
 
@@ -15,10 +13,7 @@ interface SummaryPanelView {
   readonly updateControls: (params: {
     state: WidgetState;
     collapsed: boolean;
-    prefs: UserPreferences;
-    renderedPrefs: UserPreferences | null;
-    postHasLinks: boolean;
-    postHasImages: boolean;
+    locale: UiLocale;
     currentModel: string;
     currentDurationMs: number | null;
     currentUsage: LlmUsage | null;
@@ -131,13 +126,7 @@ function renderErrorBox(
   return errBox;
 }
 
-export function createSummaryPanel(
-  doc: Document,
-  onRefresh: () => void,
-  initialLocale: UiLocale = resolveUiLocale()
-): SummaryPanelView {
-  let messages = getMessages(initialLocale);
-
+export function createSummaryPanel(doc: Document): SummaryPanelView {
   const root = doc.createElement('div');
   root.className = 'rs-root';
 
@@ -149,25 +138,11 @@ export function createSummaryPanel(
   panel.className = 'rs-panel';
   panel.setAttribute('aria-live', 'polite');
 
-  const metaBar = doc.createElement('div');
-  metaBar.className = 'rs-meta-bar';
-  metaBar.hidden = true;
-
-  const refreshBtn = doc.createElement('button');
-  refreshBtn.type = 'button';
-  refreshBtn.className = 'rs-reload-btn';
-  refreshBtn.title = messages.regenerateTooltip;
-  const refreshLabel = doc.createElement('span');
-  refreshLabel.textContent = messages.regenerate;
-  refreshBtn.append(createRefreshIcon(13, doc), refreshLabel);
-  refreshBtn.addEventListener('click', onRefresh);
-
   const metaTag = doc.createElement('div');
   metaTag.className = 'rs-meta-tag';
   metaTag.hidden = true;
 
-  metaBar.append(refreshBtn, metaTag);
-  summaryWrap.append(panel, metaBar);
+  summaryWrap.append(panel, metaTag);
   root.append(summaryWrap);
 
   return {
@@ -175,31 +150,11 @@ export function createSummaryPanel(
     updateControls: ({
       state,
       collapsed,
-      prefs,
-      renderedPrefs,
-      postHasLinks,
-      postHasImages,
+      locale,
       currentModel,
       currentDurationMs,
       currentUsage,
     }) => {
-      const locale = resolveUiLocale(prefs.uiLanguage);
-      messages = getMessages(locale);
-      refreshLabel.textContent = messages.regenerate;
-
-      const hasPendingChanges =
-        state === 'done' &&
-        (renderedPrefs === null ||
-          renderedPrefs.includeComments !== prefs.includeComments ||
-          renderedPrefs.customPrompt.trim() !== prefs.customPrompt.trim() ||
-          (postHasLinks && renderedPrefs.includeLinks !== prefs.includeLinks) ||
-          (postHasImages && renderedPrefs.includeImages !== prefs.includeImages));
-
-      refreshBtn.dataset.dirty = hasPendingChanges ? 'true' : 'false';
-      refreshBtn.title = hasPendingChanges
-        ? messages.regenerateDirtyTooltip
-        : messages.regenerateTooltip;
-
       const meta = formatSummaryMeta({
         model: currentModel,
         durationMs: currentDurationMs,
@@ -210,7 +165,6 @@ export function createSummaryPanel(
       metaTag.title = meta.tooltip;
       metaTag.hidden = state !== 'done' || !meta.text;
 
-      metaBar.hidden = state !== 'done';
       summaryWrap.hidden = collapsed;
     },
     renderBody: ({

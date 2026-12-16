@@ -199,6 +199,91 @@ describe('ui widget races, cache key & telemetry meta', () => {
     widget.cleanup();
   });
 
+  it('renders localized muted linkUnavailable section above Comments and updates on locale change', async () => {
+    vi.spyOn(redditExtractor, 'extractRedditPost').mockResolvedValue(samplePostData);
+
+    const streamListeners: Array<(msg: StreamEventMessage) => void> = [];
+    const storageListeners: Array<
+      (changes: Record<string, { newValue?: unknown }>, areaName: string) => void
+    > = [];
+    (globalThis as { browser?: unknown }).browser = {
+      storage: {
+        onChanged: {
+          addListener: (
+            fn: (changes: Record<string, { newValue?: unknown }>, areaName: string) => void
+          ) => storageListeners.push(fn),
+          removeListener: vi.fn(),
+        },
+      },
+      runtime: {
+        connect: vi.fn(() => ({
+          onMessage: {
+            addListener: (fn: (msg: StreamEventMessage) => void) =>
+              streamListeners.push(fn),
+          },
+          onDisconnect: { addListener: vi.fn() },
+          postMessage: vi.fn(),
+          disconnect: vi.fn(),
+        })),
+      },
+    };
+
+    const container = document.createElement('div');
+    const post = makePost('unavail1');
+    document.body.append(post, container);
+
+    const widget = mountSummaryWidget(
+      container,
+      { postId: 'unavail1', canonicalUrl: 'https://www.reddit.com/r/tech/comments/unavail1' },
+      post
+    );
+
+    const triggerBtn = post.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[data-zen-reddit-summary-btn="true"]'
+    );
+    triggerBtn?.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    streamListeners[0]?.({ type: 'LINK_UNAVAILABLE' });
+    streamListeners[0]?.({
+      type: 'DONE',
+      markdown: '### Comments\n- Key reaction',
+      commentCount: 1,
+    });
+
+    const sections = container.querySelectorAll('.rs-section');
+    expect(sections).toHaveLength(2);
+    expect(sections[0]?.querySelector('.rs-heading')?.textContent).toBe('Link');
+    expect(sections[0]?.querySelector('.rs-muted-note')?.textContent).toBe(
+      'Content unavailable (paywall or blocked access).'
+    );
+    expect(sections[1]?.querySelector('.rs-heading')?.textContent).toBe('Comments');
+
+    storageListeners[0]?.(
+      {
+        [SETTINGS_STORAGE_KEY]: {
+          newValue: {
+            includeComments: true,
+            includeLinks: true,
+            includeImages: true,
+            customPrompt: 'En français naturel, clair, concis et factuel.',
+            uiLanguage: 'fr',
+          },
+        },
+      },
+      'local'
+    );
+
+    const updatedSections = container.querySelectorAll('.rs-section');
+    expect(updatedSections[0]?.querySelector('.rs-heading')?.textContent).toBe('Lien');
+    expect(updatedSections[0]?.querySelector('.rs-muted-note')?.textContent).toBe(
+      'Contenu inaccessible (paywall ou accès bloqué).'
+    );
+
+    widget.cleanup();
+  });
+
   it('formats summary telemetry', () => {
     expect(
       formatSummaryMeta({

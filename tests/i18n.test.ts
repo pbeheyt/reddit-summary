@@ -26,6 +26,13 @@ describe('i18n', () => {
     expect(fr.hide).toBe('Masquer');
     expect(fr.copy).toBe('Copier');
     expect(fr.retry).toBe('Réessayer');
+    expect(fr.linkUnavailable).toBe('Contenu inaccessible (paywall ou accès bloqué).');
+    expect(getMessages('es').linkUnavailable).toBe(
+      'Contenido inaccesible (muro de pago o acceso bloqueado).'
+    );
+    expect(getMessages('de').linkUnavailable).toBe(
+      'Inhalt nicht zugänglich (Paywall oder blockierter Zugriff).'
+    );
 
     expect(getDefaultCustomPrompt('en')).toBe('Clear, concise, factual English.');
     expect(getDefaultCustomPrompt('fr')).toBe(

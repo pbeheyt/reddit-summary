@@ -131,7 +131,44 @@ describe('buildSummaryMessages', () => {
     expect(system?.content).not.toContain('### Post');
     expect(system?.content).toContain('### Link');
     expect(system?.content).toContain('### Comments');
+    expect(system?.content).toContain('summarize the key points of ## EXTRACTED LINK CONTENT');
+    expect(system?.content).toContain('never output only a bare URL, hyperlink, or title');
+    expect(system?.content).toContain('Content unavailable (paywall or blocked access).');
     expect(user?.content).toContain('Full article content.');
+  });
+
+  it('omits Post and Link headings when omitPostSection is set', () => {
+    const linkOnlyPost: RedditPostData = {
+      ...basePost,
+      selftext: '',
+      externalUrl: 'https://example.com/paywalled',
+      extractableLinks: ['https://example.com/paywalled'],
+    };
+    const [enSystem] = buildSummaryMessages(
+      linkOnlyPost,
+      true,
+      [],
+      [],
+      undefined,
+      'en',
+      { omitPostSection: true }
+    );
+    expect(enSystem?.content).not.toContain('### Post');
+    expect(enSystem?.content).not.toContain('### Link');
+    expect(enSystem?.content).toContain('### Comments');
+
+    const [frSystem] = buildSummaryMessages(
+      linkOnlyPost,
+      true,
+      [],
+      [],
+      'En français naturel, clair, concis et factuel.',
+      'fr',
+      { omitPostSection: true }
+    );
+    expect(frSystem?.content).not.toContain('### Post');
+    expect(frSystem?.content).not.toContain('### Lien');
+    expect(frSystem?.content).toContain('### Commentaires');
   });
 
   it('makes ### Link optional when post already has body text', () => {

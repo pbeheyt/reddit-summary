@@ -99,6 +99,11 @@
   margin-bottom: 0;
 }
 
+.rs-muted-note {
+  margin: 0;
+  color: var(--color-neutral-content-weak, #8ba2ad);
+}
+
 .rs-list {
   margin: 0 0 8px;
   padding-left: 18px;

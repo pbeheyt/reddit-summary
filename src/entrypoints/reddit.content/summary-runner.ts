@@ -55,6 +55,8 @@ function isStreamEventMessage(raw: unknown): raw is StreamEventMessage {
   switch (rec.type) {
     case 'STEP':
       return isProgressStep(rec.step);
+    case 'LINK_UNAVAILABLE':
+      return true;
     case 'RESET':
       return true;
     case 'CHUNK':
@@ -99,6 +101,7 @@ export function createSummaryRunner(
   let state: WidgetState = 'idle';
   let collapsed = true;
   let currentMarkdown = '';
+  let linkUnavailable = false;
   let currentError = '';
   let currentModel = '';
   let currentDurationMs: number | null = null;
@@ -136,6 +139,11 @@ export function createSummaryRunner(
         steps.push(msg.step);
       }
       callbacks.onRenderImmediate();
+      return;
+    }
+
+    if (msg.type === 'LINK_UNAVAILABLE') {
+      linkUnavailable = true;
       return;
     }
 
@@ -252,6 +260,7 @@ export function createSummaryRunner(
     steps = [{ id: 'post', label: runMessages.extractingPost, state: 'running' }];
     collapsed = false;
     currentMarkdown = '';
+    linkUnavailable = false;
     currentModel = '';
     currentDurationMs = null;
     currentUsage = null;
@@ -323,6 +332,7 @@ export function createSummaryRunner(
     abortActiveRun();
     cachedPostData = null;
     cachedPostWithComments = null;
+    linkUnavailable = false;
   }
 
   return {
@@ -330,6 +340,7 @@ export function createSummaryRunner(
       state,
       collapsed,
       currentMarkdown,
+      linkUnavailable,
       currentError,
       currentModel,
       currentDurationMs,

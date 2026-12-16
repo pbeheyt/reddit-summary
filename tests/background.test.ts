@@ -339,4 +339,125 @@ describe('background-service', () => {
       },
     ]);
   });
+
+  it('emits LINK_UNAVAILABLE and omits Post/Link prompt section on link-only post with comments', async () => {
+    const events: StreamEventMessage[] = [];
+    let capturedSystemPrompt = '';
+
+    const mockFetch = vi.fn(async (url: unknown, init?: RequestInit) => {
+      if (String(url).startsWith('https://r.jina.ai/')) {
+        return new Response(
+          JSON.stringify({
+            code: 200,
+            data: {
+              title: 'Just a moment...',
+              content: 'Checking if the site connection is secure.',
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        messages?: Array<{ role: string; content: string }>;
+      };
+      capturedSystemPrompt =
+        body.messages?.find((m) => m.role === 'system')?.content ?? '';
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              'data: {"model":"gemini-flash-lite-latest","choices":[{"delta":{"content":"### Commentaires\\n- Point 1"}}]}\n\ndata: [DONE]\n\n'
+            )
+          );
+          controller.close();
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    });
+
+    await handleSummarizeStart(
+      { postMessage: (m) => events.push(m) },
+      {
+        type: 'START',
+        post: {
+          ...samplePost,
+          selftext: '',
+          extractableLinks: ['https://news.example.com/paywalled'],
+          extractableImages: [],
+          totalComments: 1,
+          extractedCommentCount: 1,
+          comments: [
+            {
+              author: 'bob',
+              body: 'Interesting discussion.',
+              score: 5,
+              depth: 0,
+              isOp: false,
+              replies: [],
+            },
+          ],
+        },
+        includeComments: true,
+        includeLinks: true,
+        includeImages: false,
+        customPrompt: 'En français naturel, clair, concis et factuel.',
+        locale: 'fr',
+      },
+      new AbortController().signal,
+      {
+        getSettingsImpl: async () => sampleSettings,
+        fetchImpl: mockFetch as unknown as typeof fetch,
+      }
+    );
+
+    expect(events).toContainEqual({ type: 'LINK_UNAVAILABLE' });
+    expect(events.some((e) => e.type === 'DONE')).toBe(true);
+    expect(capturedSystemPrompt).not.toContain('### Post');
+    expect(capturedSystemPrompt).not.toContain('### Lien');
+    expect(capturedSystemPrompt).toContain('### Commentaires');
+  });
+
+  it('skips LLM call and finishes with LINK_UNAVAILABLE + DONE when link-only post has no comments', async () => {
+    const events: StreamEventMessage[] = [];
+    const mockFetch = vi.fn(async (url: unknown) => {
+      if (String(url).startsWith('https://r.jina.ai/')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      throw new Error('LLM should not be called');
+    });
+
+    await handleSummarizeStart(
+      { postMessage: (m) => events.push(m) },
+      {
+        type: 'START',
+        post: {
+          ...samplePost,
+          selftext: '',
+          extractableLinks: ['https://news.example.com/blocked'],
+          extractableImages: [],
+        },
+        includeComments: false,
+        includeLinks: true,
+        includeImages: false,
+        locale: 'en',
+      },
+      new AbortController().signal,
+      {
+        getSettingsImpl: async () => sampleSettings,
+        fetchImpl: mockFetch as unknown as typeof fetch,
+      }
+    );
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(events).toContainEqual({ type: 'LINK_UNAVAILABLE' });
+    expect(events).toContainEqual({
+      type: 'DONE',
+      markdown: '',
+      commentCount: 0,
+    });
+  });
 });

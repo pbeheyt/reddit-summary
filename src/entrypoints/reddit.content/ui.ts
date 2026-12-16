@@ -165,6 +165,9 @@ export function mountSummaryWidget(
 
   const prefsController = createPreferencesController(() => {
     updateControls();
+    if (runner.getSnapshot().state !== 'idle') {
+      renderPanel();
+    }
   });
   const getActiveLocale = () => resolveUiLocale(prefsController.get().uiLanguage);
   const getActiveMessages = () => getMessages(getActiveLocale());
@@ -231,6 +234,7 @@ export function mountSummaryWidget(
       state: snap.state,
       steps: snap.steps,
       currentMarkdown: snap.currentMarkdown,
+      linkUnavailable: snap.linkUnavailable,
       currentError: snap.currentError,
       locale: getActiveLocale(),
       onRetry: () => {

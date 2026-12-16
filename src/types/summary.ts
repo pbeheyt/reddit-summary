@@ -112,6 +112,7 @@ export interface ProgressStep {
 
 export type StreamEventMessage =
   | { type: 'STEP'; step: ProgressStep }
+  | { type: 'LINK_UNAVAILABLE' }
   | { type: 'RESET' }
   | { type: 'CHUNK'; delta: string }
   | {

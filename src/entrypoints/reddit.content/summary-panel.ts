@@ -2,6 +2,7 @@ import {
   cleanModelDisplayName,
   getMessages,
   type UiLocale,
+  type UiMessages,
 } from '@/lib/i18n';
 import { renderMarkdownToFragment } from '@/lib/markdown-renderer';
 import type { LlmUsage, ProgressStep } from '@/types/summary';
@@ -22,6 +23,7 @@ interface SummaryPanelView {
     state: WidgetState;
     steps: readonly ProgressStep[];
     currentMarkdown: string;
+    linkUnavailable: boolean;
     currentError: string;
     locale: UiLocale;
     onRetry: () => void;
@@ -126,6 +128,22 @@ function renderErrorBox(
   return errBox;
 }
 
+function renderLinkUnavailableSection(
+  doc: Document,
+  messages: UiMessages
+): HTMLElement {
+  const section = doc.createElement('section');
+  section.className = 'rs-section';
+  const heading = doc.createElement('h3');
+  heading.className = 'rs-heading';
+  heading.textContent = messages.sectionHeadings.link.replace(/^#+\s*/, '');
+  const note = doc.createElement('p');
+  note.className = 'rs-muted-note';
+  note.textContent = messages.linkUnavailable;
+  section.append(heading, note);
+  return section;
+}
+
 export function createSummaryPanel(doc: Document): SummaryPanelView {
   const root = doc.createElement('div');
   root.className = 'rs-root';
@@ -171,6 +189,7 @@ export function createSummaryPanel(doc: Document): SummaryPanelView {
       state,
       steps,
       currentMarkdown,
+      linkUnavailable,
       currentError,
       locale,
       onRetry,
@@ -187,6 +206,9 @@ export function createSummaryPanel(doc: Document): SummaryPanelView {
           renderErrorBox(doc, currentError, bodyMessages.retry, onRetry)
         );
         return;
+      }
+      if (linkUnavailable) {
+        panel.appendChild(renderLinkUnavailableSection(doc, bodyMessages));
       }
       if (currentMarkdown) {
         panel.appendChild(renderMarkdownToFragment(currentMarkdown, doc));

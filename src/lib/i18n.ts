@@ -39,6 +39,7 @@ export interface UiMessages {
   readonly postExtractedWithComments: (count: number) => string;
   readonly readingLink: (domain: string) => string;
   readonly linkExtractFailed: (domain: string) => string;
+  readonly linkUnavailable: string;
   readonly loadingImage: string;
   readonly loadingImages: (count: number) => string;
   readonly imageReady: string;
@@ -124,6 +125,7 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     postExtractedWithComments: (n) => `Post extracted (${n} comments)`,
     readingLink: (domain) => `Reading ${domain}…`,
     linkExtractFailed: (domain) => `${domain} · could not extract`,
+    linkUnavailable: 'Content unavailable (paywall or blocked access).',
     loadingImage: 'Loading image…',
     loadingImages: (n) => `Loading ${n} images…`,
     imageReady: '1 image ready',
@@ -201,6 +203,7 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     postExtractedWithComments: (n) => `Post extrait (${n} commentaires)`,
     readingLink: (domain) => `Lecture de ${domain}…`,
     linkExtractFailed: (domain) => `${domain} · extraction impossible`,
+    linkUnavailable: 'Contenu inaccessible (paywall ou accès bloqué).',
     loadingImage: 'Chargement de l’image…',
     loadingImages: (n) => `Chargement de ${n} images…`,
     imageReady: '1 image prête',
@@ -279,6 +282,7 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     postExtractedWithComments: (n) => `Publicación extraída (${n} comentarios)`,
     readingLink: (domain) => `Leyendo ${domain}…`,
     linkExtractFailed: (domain) => `${domain} · no se pudo extraer`,
+    linkUnavailable: 'Contenido inaccesible (muro de pago o acceso bloqueado).',
     loadingImage: 'Cargando imagen…',
     loadingImages: (n) => `Cargando ${n} imágenes…`,
     imageReady: '1 imagen lista',
@@ -357,6 +361,7 @@ const MESSAGES: Record<UiLocale, UiMessages> = {
     postExtractedWithComments: (n) => `Beitrag extrahiert (${n} Kommentare)`,
     readingLink: (domain) => `Lese ${domain}…`,
     linkExtractFailed: (domain) => `${domain} · Extraktion fehlgeschlagen`,
+    linkUnavailable: 'Inhalt nicht zugänglich (Paywall oder blockierter Zugriff).',
     loadingImage: 'Bild wird geladen…',
     loadingImages: (n) => `${n} Bilder werden geladen…`,
     imageReady: '1 Bild bereit',

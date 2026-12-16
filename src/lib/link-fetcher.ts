@@ -9,7 +9,15 @@ import { isSafePublicHttpUrl } from '@/lib/url-safety';
 import type { ExtractedLinkContent } from '@/types/summary';
 
 const LINK_FETCH_TIMEOUT_MS = 20_000;
-const MIN_CLEANED_CONTENT_CHARS = 120;
+const MIN_USABLE_PROSE_CHARS = 160;
+const INTERSTITIAL_MAX_CHARS = 1800;
+const BLOCKED_TITLE_MAX_CHARS = 2500;
+const BLOCKED_WARNING_RE =
+  /\b(?:returned error\s+[45]\d\d|401|403|429|captcha|cloudflare|access denied|forbidden)\b/i;
+const BLOCKED_TITLE_RE =
+  /^(?:just a moment\.{0,3}|attention required!?|access denied|403 forbidden|404 not found|page not found|verify you are human|are you a robot\??|robot or human\??|security check|please verify|subscribe to read|sign in to continue)$/i;
+const BLOCKED_INTERSTITIAL_RE =
+  /(?:checking (?:if the site connection is secure|your browser)|enable javascript and cookies to continue|verify you are human|please complete the (?:security check|captcha)|ray id:\s*[a-f0-9]+|access to this page has been denied|you have been blocked|sorry,\s*you have been blocked|pardon our interruption|unusual traffic from your computer|subscribe to (?:continue reading|read the full|unlock this article)|this (?:article|content) is (?:for subscribers only|available exclusively to subscribers)|already a subscriber\?\s*(?:sign|log)\s*in|create a free account to continue reading|please disable your ad\s*blocker|we noticed you(?:'|’)re using an ad\s*blocker)/i;
 
 export function cleanJinaMarkdown(rawContent: string): string {
   const normalized = rawContent.replace(/\r\n/g, '\n').trim();
@@ -51,14 +59,54 @@ export function cleanJinaMarkdown(rawContent: string): string {
     cleanedLines.push(rawLine);
   }
 
-  const cleaned = cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function extractProseForQualityCheck(content: string, title: string): string {
+  const normalizedTitle = title.trim().toLowerCase();
+  const bodyLines = content
+    .split('\n')
+    .filter((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        return false;
+      }
+      if (/^#{1,6}\s+/.test(trimmed) || /^={3,}$/.test(trimmed)) {
+        return false;
+      }
+      if (normalizedTitle && trimmed.toLowerCase() === normalizedTitle) {
+        return false;
+      }
+      return true;
+    });
+
+  return bodyLines
+    .join(' ')
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isUsableExtractedContent(content: string, title: string): boolean {
+  const primaryTitle = title.split(/\s+[|\-–—]\s+/)[0]?.trim() ?? '';
   if (
-    cleaned.length < MIN_CLEANED_CONTENT_CHARS &&
-    normalized.length > MIN_CLEANED_CONTENT_CHARS
+    primaryTitle &&
+    BLOCKED_TITLE_RE.test(primaryTitle) &&
+    content.length < BLOCKED_TITLE_MAX_CHARS
   ) {
-    return normalized;
+    return false;
   }
-  return cleaned;
+  if (extractProseForQualityCheck(content, title).length < MIN_USABLE_PROSE_CHARS) {
+    return false;
+  }
+  if (
+    content.length < INTERSTITIAL_MAX_CHARS &&
+    BLOCKED_INTERSTITIAL_RE.test(content)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function parseJinaJsonResponse(
@@ -66,15 +114,21 @@ function parseJinaJsonResponse(
   url: string
 ): ExtractedLinkContent | null {
   const record = asPlainRecord(raw);
+  if (typeof record?.code === 'number' && record.code >= 400) {
+    return null;
+  }
   const data = asPlainRecord(record?.data);
   if (!data || typeof data.content !== 'string') {
     return null;
   }
-  const content = cleanJinaMarkdown(data.content);
-  if (!content) {
+  if (typeof data.warning === 'string' && BLOCKED_WARNING_RE.test(data.warning)) {
     return null;
   }
+  const content = cleanJinaMarkdown(data.content);
   const title = typeof data.title === 'string' ? data.title.trim() : '';
+  if (!content || !isUsableExtractedContent(content, title)) {
+    return null;
+  }
   return { url, title, content, origin: 'jina' };
 }
 

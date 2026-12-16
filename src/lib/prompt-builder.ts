@@ -92,6 +92,7 @@ function buildSystemPrompt(flags: {
   hasLinks: boolean;
   hasImages: boolean;
   hasComments: boolean;
+  omitPostSection: boolean;
   customPrompt: string;
   uiLocale: UiLocale;
 }): string {
@@ -100,23 +101,27 @@ function buildSystemPrompt(flags: {
     hasLinks,
     hasImages,
     hasComments,
+    omitPostSection,
     customPrompt,
     uiLocale,
   } = flags;
-  const hasOptionalLinkSection = hasPostBody && hasLinks;
+  const hasOptionalLinkSection = !omitPostSection && hasPostBody && hasLinks;
   const effectivePrompt = customPrompt.trim() || getDefaultCustomPrompt(uiLocale);
   const headingLocale = inferPromptHeadingLocale(effectivePrompt, uiLocale);
   const h = headingLocale ? getMessages(headingLocale).sectionHeadings : null;
+  const unavailableText = getMessages(headingLocale ?? uiLocale).linkUnavailable;
 
   const structureLines: string[] = [];
   if (h) {
     const headings: string[] = [];
-    if (hasLinks && !hasPostBody) {
-      headings.push(h.link);
-    } else {
-      headings.push(h.post);
-      if (hasLinks) {
-        headings.push(`${h.link} (optional)`);
+    if (!omitPostSection) {
+      if (hasLinks && !hasPostBody) {
+        headings.push(h.link);
+      } else {
+        headings.push(h.post);
+        if (hasLinks) {
+          headings.push(`${h.link} (optional)`);
+        }
       }
     }
     if (hasComments) {
@@ -128,13 +133,15 @@ function buildSystemPrompt(flags: {
     );
     if (hasOptionalLinkSection) {
       structureLines.push(
-        `Include the ${h.link} section only if the extracted link adds substantial information absent from the post (article, study, metrics, technical details), without repeating ${h.post}. If the link is redundant or just a landing page, omit ${h.link} entirely.`
+        `Include the ${h.link} section only if the extracted link adds substantial information absent from the post (article, study, metrics, technical details): summarize its content without repeating ${h.post}, and never output only a bare URL, hyperlink, or title. If the link is redundant, blocked, paywalled, or just a landing page, omit ${h.link} entirely.`
       );
     }
   } else {
-    const sectionOrder = hasLinks && !hasPostBody
-      ? ['the shared link']
-      : ['the post', ...(hasLinks ? ['the shared link (optional)'] : [])];
+    const sectionOrder = omitPostSection
+      ? []
+      : hasLinks && !hasPostBody
+        ? ['the shared link']
+        : ['the post', ...(hasLinks ? ['the shared link (optional)'] : [])];
     if (hasComments) {
       sectionOrder.push('the comments');
     }
@@ -143,7 +150,7 @@ function buildSystemPrompt(flags: {
     );
     if (hasOptionalLinkSection) {
       structureLines.push(
-        'Include the optional link section only if the extracted link adds substantial information absent from the post (article, study, metrics, technical details), without repeating the post section. If redundant or just a landing page, omit it entirely.'
+        'Include the optional link section only if the extracted link adds substantial information absent from the post (article, study, metrics, technical details): summarize its content without repeating the post section, and never output only a bare URL, hyperlink, or title. If redundant, blocked, paywalled, or just a landing page, omit it entirely.'
       );
     }
   }
@@ -156,6 +163,12 @@ function buildSystemPrompt(flags: {
     '- Keep bullet lists flat (no nested sub-bullets and no heading-only bullets): group one theme into 1–2 concise sentences per bullet, or split into two separate bullets.',
     '- Prefer plain text and common Unicode symbols (10²⁶, 1e26, ≈, ×, ≥) for numbers, magnitudes, and units; reserve LaTeX ($...$ or $$...$$) for real math formulas.',
   ];
+  if (hasLinks && !hasPostBody && !omitPostSection) {
+    const linkScope = h ? h.link : 'the shared link section';
+    formattingLines.push(
+      `- In ${linkScope}, summarize the key points of ## EXTRACTED LINK CONTENT (facts, arguments, conclusions); never output only a bare URL, hyperlink, or title. If ## EXTRACTED LINK CONTENT contains only a paywall, login prompt, or blocked-access notice with no readable article text, write only: "${unavailableText}".`
+    );
+  }
   if (hasComments) {
     const commentsScope = h ? h.comments : 'the comments section';
     formattingLines.push(
@@ -255,7 +268,8 @@ export function buildSummaryMessages(
   extractedLinks: ExtractedLinkContent[] = [],
   encodedImages: string[] = [],
   customPrompt?: string,
-  uiLocale: UiLocale = detectBrowserLocale()
+  uiLocale: UiLocale = detectBrowserLocale(),
+  options?: { readonly omitPostSection?: boolean }
 ): ChatMessage[] {
   const hasComments = hasEffectiveComments(post, includeComments);
   const hasLinks = extractedLinks.length > 0;
@@ -270,6 +284,7 @@ export function buildSummaryMessages(
         hasLinks,
         hasImages,
         hasComments,
+        omitPostSection: Boolean(options?.omitPostSection),
         customPrompt: customPrompt ?? getDefaultCustomPrompt(uiLocale),
         uiLocale,
       }),

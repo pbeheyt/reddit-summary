@@ -110,13 +110,13 @@ async function resolveExtractedLinks(
   signal: AbortSignal,
   fetchImpl: typeof fetch,
   messages: UiMessages
-): Promise<ExtractedLinkContent[]> {
+): Promise<{ extractedLinks: ExtractedLinkContent[]; attemptedCount: number }> {
   if (!request.includeLinks) {
-    return [];
+    return { extractedLinks: [], attemptedCount: 0 };
   }
   const fetchableLinks = selectFetchableLinkUrls(request.post.extractableLinks);
   if (fetchableLinks.length === 0) {
-    return [];
+    return { extractedLinks: [], attemptedCount: 0 };
   }
 
   const indexByUrl = new Map<string, number>();
@@ -138,7 +138,7 @@ async function resolveExtractedLinks(
     }
   );
 
-  return extractedLinks;
+  return { extractedLinks, attemptedCount: fetchableLinks.length };
 }
 
 async function resolveEncodedImages(
@@ -205,6 +205,7 @@ async function streamSummaryCompletion(
   effectiveIncludeComments: boolean,
   activeLinks: ExtractedLinkContent[],
   activeImages: string[],
+  omitPostSection: boolean,
   signal: AbortSignal,
   fetchImpl: typeof fetch,
   uiMessages: UiMessages,
@@ -228,7 +229,8 @@ async function streamSummaryCompletion(
     activeLinks,
     activeImages,
     request.customPrompt ?? settings.customPrompt,
-    locale
+    locale,
+    { omitPostSection }
   );
 
   const llmStartedAt = Date.now();
@@ -310,12 +312,25 @@ async function executeSummarizePipeline(
     step: buildPostExtractedStep(request.post, effectiveIncludeComments, messages),
   });
 
-  const [activeLinks, activeImages] = await Promise.all([
-    resolveExtractedLinks(port, request, signal, fetchImpl, messages),
-    resolveEncodedImages(port, request, imageCache, signal, fetchImpl, messages),
-  ]);
+  const [{ extractedLinks: activeLinks, attemptedCount }, activeImages] =
+    await Promise.all([
+      resolveExtractedLinks(port, request, signal, fetchImpl, messages),
+      resolveEncodedImages(port, request, imageCache, signal, fetchImpl, messages),
+    ]);
   if (signal.aborted) {
     return;
+  }
+
+  const hasPostBody =
+    request.post.selftext.trim().length > 0 || activeImages.length > 0;
+  const linkUnavailable =
+    !hasPostBody && attemptedCount > 0 && activeLinks.length === 0;
+  if (linkUnavailable) {
+    postSafe(port, { type: 'LINK_UNAVAILABLE' });
+    if (!effectiveIncludeComments) {
+      postSafe(port, { type: 'DONE', markdown: '', commentCount: 0 });
+      return;
+    }
   }
 
   await streamSummaryCompletion(
@@ -325,6 +340,7 @@ async function executeSummarizePipeline(
     effectiveIncludeComments,
     activeLinks,
     activeImages,
+    linkUnavailable,
     signal,
     fetchImpl,
     messages,

@@ -105,4 +105,76 @@ describe('link-extractor & jina fetcher', () => {
     expect(res[0]?.origin).toBe('jina');
     expect(res[0]?.content.length).toBe(10000);
   });
+
+  it('rejette les pages paywall, anti-bot, erreurs Jina ou sans prose exploitable', async () => {
+    const blockedPayloads = [
+      { code: 403, data: { title: 'Blocked', content: 'x'.repeat(500) } },
+      {
+        code: 200,
+        data: {
+          title: 'Article',
+          warning: 'Target URL returned error 403: Forbidden',
+          content: 'x'.repeat(500),
+        },
+      },
+      {
+        code: 200,
+        data: {
+          title: 'Just a moment...',
+          content:
+            'Checking if the site connection is secure. Enable JavaScript and cookies to continue. ' +
+            'Ray ID: 98ab12cd34ef5678. Please wait while we verify your browser session.',
+        },
+      },
+      {
+        code: 200,
+        data: {
+          title: 'Breaking News',
+          content:
+            'Subscribe to continue reading this exclusive report. Already a subscriber? Sign in to unlock this article and read the full investigation today.',
+        },
+      },
+      {
+        code: 200,
+        data: {
+          title: 'Short',
+          content: '# Short\n[Home](https://example.com)\n[Login](https://example.com/login)\nOnly a tiny stub.',
+        },
+      },
+    ];
+
+    for (const payload of blockedPayloads) {
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValue(new Response(JSON.stringify(payload), { status: 200 }));
+      const res = await fetchExtractedLinks(
+        ['https://example.com/blocked'],
+        undefined,
+        mockFetch as unknown as typeof fetch
+      );
+      expect(res).toEqual([]);
+    }
+
+    const longArticle =
+      'An independent security analysis of Cloudflare mitigation and paywall architectures. ' +
+      'Researchers measured latency, caching behavior, and edge routing across multiple regions. '.repeat(
+        25
+      );
+    const validFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: 200,
+          data: { title: 'Deep Dive on Cloudflare and Paywalls', content: longArticle },
+        }),
+        { status: 200 }
+      )
+    );
+    const validRes = await fetchExtractedLinks(
+      ['https://example.com/deep-dive'],
+      undefined,
+      validFetch as unknown as typeof fetch
+    );
+    expect(validRes).toHaveLength(1);
+    expect(validRes[0]?.title).toBe('Deep Dive on Cloudflare and Paywalls');
+  });
 });

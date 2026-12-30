@@ -4,9 +4,9 @@ Extension navigateur publique **100 % BYOK** (Chrome MV3 + Firefox MV2) qui rés
 
 ## Stack & Structure
 
-- **Stack** : WXT `0.19.25` (`srcDir: 'src'`), Svelte 5 (`@wxt-dev/module-svelte`), TypeScript 5.7, `temml` (LaTeX), Vitest + jsdom (`tests/`).
+- **Stack** : WXT (`srcDir: 'src'`), Svelte 5, TypeScript, `temml` (LaTeX), Vitest + jsdom (`tests/`).
 - **Entrypoints (`src/entrypoints/`)** : `background.ts`, `popup/`, `options/` (`open_in_tab`), `reddit.content/`.
-- **Cibles** : Chrome MV3 (`esbuild.charset: 'ascii'` obligatoire pour la compatibilité UTF-8 stricte des content scripts Chrome) et Firefox MV2 (`gecko.id = reddit-summary@pbeheyt.local`, `strict_min_version: 140.0`, `data_collection_permissions: ['none']`).
+- **Cibles** : Chrome MV3 (`esbuild.charset: 'ascii'` obligatoire pour la compatibilité UTF-8 stricte des content scripts Chrome) et Firefox MV2 (`gecko.id = reddit-summary@pbeheyt.local`, `data_collection_permissions: ['none']`).
 
 ## Invariants
 
